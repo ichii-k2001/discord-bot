@@ -67,18 +67,18 @@ class CalendarManager(commands.Cog):
                     self.save_events(events)
                     
                     time_str = f" {time}" if time else ""
-                    desc_str = f"\n📝 {description}" if description else ""
-                    link_str = f"\n🔗 [Googleカレンダーで開く]({google_event.get('html_link', '')})" if google_event.get('html_link') else ""
+                    desc_str = f"\n[INFO] {description}" if description else ""
+                    link_str = f"\n[LINK] [Googleカレンダーで開く]({google_event.get('html_link', '')})" if google_event.get('html_link') else ""
                     
-                    response = f"📅 予定を追加しました！（Googleカレンダーと同期済み）\n\n"
+                    response = f"[CAL] 予定を追加しました！（Googleカレンダーと同期済み）\n\n"
                     response += f"**{title}**\n"
-                    response += f"📆 {date}{time_str}{desc_str}{link_str}"
+                    response += f"[CAL] {date}{time_str}{desc_str}{link_str}"
                     
                     await interaction.response.send_message(response)
                     return
                 else:
                     # Googleカレンダーへの追加に失敗した場合はローカルのみ
-                    await interaction.followup.send("⚠️ Googleカレンダーへの追加に失敗しました。ローカルのみに保存します。", ephemeral=True)
+                    await interaction.followup.send("[WARN] Googleカレンダーへの追加に失敗しました。ローカルのみに保存します。", ephemeral=True)
             
             # ローカルのみの場合
             event = {
@@ -96,18 +96,18 @@ class CalendarManager(commands.Cog):
             self.save_events(events)
             
             time_str = f" {time}" if time else ""
-            desc_str = f"\n📝 {description}" if description else ""
+            desc_str = f"\n[INFO] {description}" if description else ""
             
-            response = f"📅 予定を追加しました！\n\n"
+            response = f"[CAL] 予定を追加しました！\n\n"
             response += f"**{title}**\n"
-            response += f"📆 {date}{time_str}{desc_str}"
+            response += f"[CAL] {date}{time_str}{desc_str}"
             
             await interaction.response.send_message(response)
             
         except ValueError:
-            await interaction.response.send_message("⚠️ 日付の形式が正しくありません。YYYY-MM-DD形式で入力してください。", ephemeral=True)
+            await interaction.response.send_message("[WARN] 日付の形式が正しくありません。YYYY-MM-DD形式で入力してください。", ephemeral=True)
         except Exception as e:
-            await interaction.response.send_message(f"⚠️ エラーが発生しました: {str(e)}", ephemeral=True)
+            await interaction.response.send_message(f"[WARN] エラーが発生しました: {str(e)}", ephemeral=True)
 
     @app_commands.command(name="calendar_list", description="予定一覧を表示します")
     @app_commands.describe(days="何日後まで表示するか（デフォルト: 7日）")
@@ -145,16 +145,16 @@ class CalendarManager(commands.Cog):
         upcoming_events.sort(key=lambda x: (x["date"], x["time"] or "00:00"))
         
         if not upcoming_events:
-            response = f"📅 今後{days}日間の予定はありません。"
+            response = f"[CAL] 今後{days}日間の予定はありません。"
         else:
             sync_status = "（Googleカレンダーと同期）" if self.use_google_calendar else ""
-            response = f"📅 今後{days}日間の予定一覧{sync_status}\n\n"
+            response = f"[CAL] 今後{days}日間の予定一覧{sync_status}\n\n"
             for event in upcoming_events:
                 time_str = f" {event['time']}" if event['time'] else ""
-                desc_str = f"\n　📝 {event['description']}" if event['description'] and event['description'].strip() else ""
-                link_str = f"\n　🔗 [Googleカレンダーで開く]({event['html_link']})" if event.get('html_link') else ""
+                desc_str = f"\n　[INFO] {event['description']}" if event['description'] and event['description'].strip() else ""
+                link_str = f"\n　[LINK] [Googleカレンダーで開く]({event['html_link']})" if event.get('html_link') else ""
                 response += f"**{event['title']}**\n"
-                response += f"　📆 {event['date']}{time_str}{desc_str}{link_str}\n\n"
+                response += f"　[CAL] {event['date']}{time_str}{desc_str}{link_str}\n\n"
         
         await interaction.response.send_message(response)
 
@@ -171,9 +171,9 @@ class CalendarManager(commands.Cog):
         
         if event_to_delete:
             self.save_events(events)
-            response = f"🗑️ 予定「**{event_to_delete['title']}**」を削除しました。"
+            response = f"[OK] 予定「**{event_to_delete['title']}**」を削除しました。"
         else:
-            response = f"⚠️ ID {event_id} の予定が見つかりませんでした。"
+            response = f"[WARN] ID {event_id} の予定が見つかりませんでした。"
         
         await interaction.response.send_message(response)
 
@@ -186,14 +186,14 @@ class CalendarManager(commands.Cog):
         today_events.sort(key=lambda x: x["time"] or "00:00")
         
         if not today_events:
-            response = "📅 今日の予定はありません。"
+            response = "[CAL] 今日の予定はありません。"
         else:
-            response = "📅 今日の予定\n\n"
+            response = "[CAL] 今日の予定\n\n"
             for event in today_events:
                 time_str = f" {event['time']}" if event['time'] else ""
-                desc_str = f"\n　📝 {event['description']}" if event['description'] else ""
+                desc_str = f"\n　[INFO] {event['description']}" if event['description'] else ""
                 response += f"**{event['title']}**\n"
-                response += f"　📆 {event['date']}{time_str}{desc_str}\n\n"
+                response += f"　[CAL] {event['date']}{time_str}{desc_str}\n\n"
         
         await interaction.response.send_message(response)
 
@@ -201,16 +201,16 @@ class CalendarManager(commands.Cog):
     async def sync_status(self, interaction: discord.Interaction):
         if self.use_google_calendar:
             if self.google_calendar.authenticate():
-                response = "✅ Googleカレンダーと連携中です！\n\n"
-                response += "📊 **連携状態**: 有効\n"
-                response += "🔄 **同期**: 自動\n"
-                response += "📅 **カレンダーID**: " + self.google_calendar.calendar_id
+                response = "[OK] Googleカレンダーと連携中です！\n\n"
+                response += "[INFO] **連携状態**: 有効\n"
+                response += "[SYNC] **同期**: 自動\n"
+                response += "[CAL] **カレンダーID**: " + self.google_calendar.calendar_id
             else:
-                response = "⚠️ Googleカレンダーの認証に問題があります。\n\n"
-                response += "🔧 認証情報を確認してください。"
+                response = "[WARN] Googleカレンダーの認証に問題があります。\n\n"
+                response += "[TIP] 認証情報を確認してください。"
         else:
-            response = "📋 現在はローカルモードで動作中です。\n\n"
-            response += "🔧 **Googleカレンダー連携を有効にするには:**\n"
+            response = "[TASK] 現在はローカルモードで動作中です。\n\n"
+            response += "[TIP] **Googleカレンダー連携を有効にするには:**\n"
             response += "1. Google Cloud Consoleで認証情報を取得\n"
             response += "2. `credentials.json` をプロジェクトルートに配置\n"
             response += "3. 環境変数 `GOOGLE_CREDENTIALS_PATH` を設定\n"
@@ -225,23 +225,23 @@ class CalendarHelp(commands.Cog):
     @app_commands.command(name="calendar_help", description="カレンダー機能のコマンド一覧を表示します")
     async def help(self, interaction: discord.Interaction):
         response = (
-            "**📅 カレンダー機能 コマンド一覧**\n\n"
-            "👉 `/calendar_add <タイトル> <日付> [時刻] [説明]`\n"
+            "**[CAL] カレンダー機能 コマンド一覧**\n\n"
+            "- `/calendar_add <タイトル> <日付> [時刻] [説明]`\n"
             "　- 予定を追加します（日付: YYYY-MM-DD、時刻: HH:MM）\n\n"
-            "👉 `/calendar_list [日数]`\n"
+            "- `/calendar_list [日数]`\n"
             "　- 予定一覧を表示します（デフォルト: 7日後まで）\n\n"
-            "👉 `/calendar_today`\n"
+            "- `/calendar_today`\n"
             "　- 今日の予定を表示します\n\n"
-            "👉 `/calendar_delete <予定ID>`\n"
+            "- `/calendar_delete <予定ID>`\n"
             "　- 予定を削除します\n\n"
-            "👉 `/calendar_sync`\n"
+            "- `/calendar_sync`\n"
             "　- Googleカレンダーとの同期状態を確認します\n\n"
-            "👉 `/calendar_help`\n"
+            "- `/calendar_help`\n"
             "　- このコマンド一覧を表示します\n\n"
 
-            "💡 **使用例:**\n"
+            "[TIP] **使用例:**\n"
             "`/calendar_add 会議 2025-01-15 14:30 プロジェクト進捗確認`\n\n"
-            "🔄 **Googleカレンダー連携**: " + ("有効" if self.bot.get_cog('CalendarManager').use_google_calendar else "無効")
+            "[SYNC] **Googleカレンダー連携**: " + ("有効" if self.bot.get_cog('CalendarManager').use_google_calendar else "無効")
         )
         await interaction.response.send_message(response, ephemeral=True)
 

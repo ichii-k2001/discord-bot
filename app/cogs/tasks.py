@@ -63,21 +63,21 @@ class TaskManager(commands.Cog):
                 )
                 
                 if task_id:
-                    priority_emoji = {"high": "🔴", "medium": "🟡", "low": "🟢"}
-                    due_str = f"\n⏰ 期限: {due_date}" if due_date else ""
-                    desc_str = f"\n📝 {description}" if description else ""
+                    priority_label = {"high": "[HIGH]", "medium": "[MEDIUM]", "low": "[LOW]"}
+                    due_str = f"\n[TIME] 期限: {due_date}" if due_date else ""
+                    desc_str = f"\n[INFO] {description}" if description else ""
                     sheet_url = self.google_sheets.get_sheet_url()
-                    link_str = f"\n🔗 [スプレッドシートで開く]({sheet_url})" if sheet_url else ""
+                    link_str = f"\n[LINK] [スプレッドシートで開く]({sheet_url})" if sheet_url else ""
                     
-                    response = f"✅ タスクを追加しました！（Googleスプレッドシートと同期済み）\n\n"
-                    response += f"**{title}** {priority_emoji.get(priority, '🟡')}\n"
-                    response += f"🆔 ID: {task_id}{due_str}{desc_str}{link_str}"
+                    response = f"[OK] タスクを追加しました！（Googleスプレッドシートと同期済み）\n\n"
+                    response += f"**{title}** {priority_label.get(priority, '[MEDIUM]')}\n"
+                    response += f"[ID] ID: {task_id}{due_str}{desc_str}{link_str}"
                     
                     await interaction.response.send_message(response)
                     return
                 else:
                     # Googleスプレッドシートへの追加に失敗した場合はローカルのみ
-                    await interaction.followup.send("⚠️ Googleスプレッドシートへの追加に失敗しました。ローカルのみに保存します。", ephemeral=True)
+                    await interaction.followup.send("[WARN] Googleスプレッドシートへの追加に失敗しました。ローカルのみに保存します。", ephemeral=True)
             
             # ローカルのみの場合
             task = {
@@ -96,20 +96,20 @@ class TaskManager(commands.Cog):
             tasks.append(task)
             self.save_tasks(tasks)
             
-            priority_emoji = {"high": "🔴", "medium": "🟡", "low": "🟢"}
-            due_str = f"\n⏰ 期限: {due_date}" if due_date else ""
-            desc_str = f"\n📝 {description}" if description else ""
+            priority_label = {"high": "[HIGH]", "medium": "[MEDIUM]", "low": "[LOW]"}
+            due_str = f"\n[TIME] 期限: {due_date}" if due_date else ""
+            desc_str = f"\n[INFO] {description}" if description else ""
             
-            response = f"✅ タスクを追加しました！\n\n"
-            response += f"**{title}** {priority_emoji.get(priority, '🟡')}\n"
-            response += f"🆔 ID: {task['id']}{due_str}{desc_str}"
+            response = f"[OK] タスクを追加しました！\n\n"
+            response += f"**{title}** {priority_label.get(priority, '[MEDIUM]')}\n"
+            response += f"[ID] ID: {task['id']}{due_str}{desc_str}"
             
             await interaction.response.send_message(response)
             
         except ValueError:
-            await interaction.response.send_message("⚠️ 日付の形式が正しくありません。YYYY-MM-DD形式で入力してください。", ephemeral=True)
+            await interaction.response.send_message("[WARN] 日付の形式が正しくありません。YYYY-MM-DD形式で入力してください。", ephemeral=True)
         except Exception as e:
-            await interaction.response.send_message(f"⚠️ エラーが発生しました: {str(e)}", ephemeral=True)
+            await interaction.response.send_message(f"[WARN] エラーが発生しました: {str(e)}", ephemeral=True)
 
     @app_commands.command(name="task_list", description="タスク一覧を表示します")
     @app_commands.describe(
@@ -157,33 +157,33 @@ class TaskManager(commands.Cog):
         ))
         
         if not filtered_tasks:
-            response = "📋 該当するタスクはありません。"
+            response = "[TASK] 該当するタスクはありません。"
         else:
             status_text = {"all": "すべて", "pending": "未完了", "completed": "完了済み"}
             priority_text = {"all": "すべて", "high": "高", "medium": "中", "low": "低"}
             sync_status = "（Googleスプレッドシートと同期）" if self.use_google_sheets else ""
-            response = f"📋 タスク一覧（状態: {status_text.get(status, status)}, 優先度: {priority_text.get(priority, priority)}）{sync_status}\n\n"
+            response = f"[TASK] タスク一覧（状態: {status_text.get(status, status)}, 優先度: {priority_text.get(priority, priority)}）{sync_status}\n\n"
             
             for task in filtered_tasks:
-                priority_emoji = {"high": "🔴", "medium": "🟡", "low": "🟢"}
-                status_emoji = "✅" if task["status"] == "completed" else "⏳"
-                due_str = f" ⏰{task['due_date']}" if task['due_date'] else ""
-                desc_str = f"\n　📝 {task['description']}" if task['description'] else ""
+                priority_label = {"high": "[HIGH]", "medium": "[MEDIUM]", "low": "[LOW]"}
+                status_label = "[OK]" if task["status"] == "completed" else "[PENDING]"
+                due_str = f" [TIME]{task['due_date']}" if task['due_date'] else ""
+                desc_str = f"\n　[INFO] {task['description']}" if task['description'] else ""
                 
                 # 期限チェック
                 overdue_str = ""
                 if task['due_date'] and task['status'] == 'pending':
                     due_date = datetime.strptime(task['due_date'], "%Y-%m-%d").date()
                     if due_date < datetime.now().date():
-                        overdue_str = " ⚠️期限切れ"
+                        overdue_str = " [WARN]期限切れ"
                 
                 sheet_link = ""
                 if self.use_google_sheets:
                     sheet_url = self.google_sheets.get_sheet_url()
-                    sheet_link = f"\n　🔗 [スプレッドシートで開く]({sheet_url})" if sheet_url else ""
+                    sheet_link = f"\n　[LINK] [スプレッドシートで開く]({sheet_url})" if sheet_url else ""
                 
-                response += f"{status_emoji} **{task['title']}** {priority_emoji.get(task['priority'], '🟡')}\n"
-                response += f"　🆔 ID: {task['id']}{due_str}{overdue_str}{desc_str}{sheet_link}\n\n"
+                response += f"{status_label} **{task['title']}** {priority_label.get(task['priority'], '[MEDIUM]')}\n"
+                response += f"　[ID] ID: {task['id']}{due_str}{overdue_str}{desc_str}{sheet_link}\n\n"
         
         await interaction.response.send_message(response)
 
@@ -202,19 +202,19 @@ class TaskManager(commands.Cog):
                     break
             
             if not task_to_complete:
-                await interaction.response.send_message(f"⚠️ ID {task_id} のタスクが見つかりませんでした。", ephemeral=True)
+                await interaction.response.send_message(f"[WARN] ID {task_id} のタスクが見つかりませんでした。", ephemeral=True)
                 return
             
             if task_to_complete["status"] == "completed":
-                await interaction.response.send_message(f"⚠️ タスク「**{task_to_complete['title']}**」は既に完了済みです。", ephemeral=True)
+                await interaction.response.send_message(f"[WARN] タスク「**{task_to_complete['title']}**」は既に完了済みです。", ephemeral=True)
                 return
             
             # ステータスを更新
             if self.google_sheets.update_task_status(task_id, "completed"):
-                response = f"🎉 タスク「**{task_to_complete['title']}**」を完了しました！"
+                response = f"[OK] タスク「**{task_to_complete['title']}**」を完了しました！"
                 await interaction.response.send_message(response)
             else:
-                await interaction.response.send_message("⚠️ タスクの完了処理に失敗しました。", ephemeral=True)
+                await interaction.response.send_message("[WARN] タスクの完了処理に失敗しました。", ephemeral=True)
         else:
             # ローカルのみの場合
             tasks = self.load_tasks()
@@ -223,7 +223,7 @@ class TaskManager(commands.Cog):
             for task in tasks:
                 if task["id"] == task_id:
                     if task["status"] == "completed":
-                        await interaction.response.send_message(f"⚠️ タスク「**{task['title']}**」は既に完了済みです。", ephemeral=True)
+                        await interaction.response.send_message(f"[WARN] タスク「**{task['title']}**」は既に完了済みです。", ephemeral=True)
                         return
                     
                     task["status"] = "completed"
@@ -231,12 +231,12 @@ class TaskManager(commands.Cog):
                     task_found = True
                     self.save_tasks(tasks)
                     
-                    response = f"🎉 タスク「**{task['title']}**」を完了しました！"
+                    response = f"[OK] タスク「**{task['title']}**」を完了しました！"
                     await interaction.response.send_message(response)
                     break
             
             if not task_found:
-                await interaction.response.send_message(f"⚠️ ID {task_id} のタスクが見つかりませんでした。", ephemeral=True)
+                await interaction.response.send_message(f"[WARN] ID {task_id} のタスクが見つかりませんでした。", ephemeral=True)
 
     @app_commands.command(name="task_delete", description="タスクを削除します")
     @app_commands.describe(task_id="削除するタスクのID")
@@ -253,15 +253,15 @@ class TaskManager(commands.Cog):
                     break
             
             if not task_to_delete:
-                await interaction.response.send_message(f"⚠️ ID {task_id} のタスクが見つかりませんでした。", ephemeral=True)
+                await interaction.response.send_message(f"[WARN] ID {task_id} のタスクが見つかりませんでした。", ephemeral=True)
                 return
             
             # タスクを削除
             if self.google_sheets.delete_task(task_id):
-                response = f"🗑️ タスク「**{task_to_delete['title']}**」を削除しました。"
+                response = f"[OK] タスク「**{task_to_delete['title']}**」を削除しました。"
                 await interaction.response.send_message(response)
             else:
-                await interaction.response.send_message("⚠️ タスクの削除に失敗しました。", ephemeral=True)
+                await interaction.response.send_message("[WARN] タスクの削除に失敗しました。", ephemeral=True)
         else:
             # ローカルのみの場合
             tasks = self.load_tasks()
@@ -274,9 +274,9 @@ class TaskManager(commands.Cog):
             
             if task_to_delete:
                 self.save_tasks(tasks)
-                response = f"🗑️ タスク「**{task_to_delete['title']}**」を削除しました。"
+                response = f"[OK] タスク「**{task_to_delete['title']}**」を削除しました。"
             else:
-                response = f"⚠️ ID {task_id} のタスクが見つかりませんでした。"
+                response = f"[WARN] ID {task_id} のタスクが見つかりませんでした。"
             
             await interaction.response.send_message(response)
 
@@ -302,26 +302,26 @@ class TaskManager(commands.Cog):
                 elif due_date <= target_date:
                     due_tasks.append(task)
         
-        response = f"⏰ 期限確認（{days}日以内）\n\n"
+        response = f"[TIME] 期限確認（{days}日以内）\n\n"
         
         if overdue_tasks:
-            response += "🚨 **期限切れタスク**\n"
+            response += "[WARN] **期限切れタスク**\n"
             for task in overdue_tasks:
-                priority_emoji = {"high": "🔴", "medium": "🟡", "low": "🟢"}
-                response += f"　⚠️ **{task['title']}** {priority_emoji.get(task['priority'], '🟡')}\n"
-                response += f"　　🆔 ID: {task['id']} ⏰ {task['due_date']}\n"
+                priority_label = {"high": "[HIGH]", "medium": "[MEDIUM]", "low": "[LOW]"}
+                response += f"　[WARN] **{task['title']}** {priority_label.get(task['priority'], '[MEDIUM]')}\n"
+                response += f"　　[ID] ID: {task['id']} [TIME] {task['due_date']}\n"
             response += "\n"
         
         if due_tasks:
-            response += f"📅 **{days}日以内の期限**\n"
+            response += f"[CAL] **{days}日以内の期限**\n"
             due_tasks.sort(key=lambda x: x["due_date"])
             for task in due_tasks:
-                priority_emoji = {"high": "🔴", "medium": "🟡", "low": "🟢"}
-                response += f"　📌 **{task['title']}** {priority_emoji.get(task['priority'], '🟡')}\n"
-                response += f"　　🆔 ID: {task['id']} ⏰ {task['due_date']}\n"
+                priority_label = {"high": "[HIGH]", "medium": "[MEDIUM]", "low": "[LOW]"}
+                response += f"　[INFO] **{task['title']}** {priority_label.get(task['priority'], '[MEDIUM]')}\n"
+                response += f"　　[ID] ID: {task['id']} [TIME] {task['due_date']}\n"
         
         if not overdue_tasks and not due_tasks:
-            response += "✨ 期限が近いタスクはありません！"
+            response += "[OK] 期限が近いタスクはありません！"
         
         await interaction.response.send_message(response)
 
@@ -329,21 +329,21 @@ class TaskManager(commands.Cog):
     async def sync_status(self, interaction: discord.Interaction):
         if self.use_google_sheets:
             if self.google_sheets.authenticate():
-                response = "✅ Googleスプレッドシートと連携中です！\n\n"
-                response += "📊 **連携状態**: 有効\n"
-                response += "🔄 **同期**: 自動\n"
-                response += f"📋 **スプレッドシートID**: {self.google_sheets.spreadsheet_id}\n"
-                response += f"📄 **シート名**: {self.google_sheets.sheet_name}\n"
+                response = "[OK] Googleスプレッドシートと連携中です！\n\n"
+                response += "[INFO] **連携状態**: 有効\n"
+                response += "[SYNC] **同期**: 自動\n"
+                response += f"[TASK] **スプレッドシートID**: {self.google_sheets.spreadsheet_id}\n"
+                response += f"[INFO] **シート名**: {self.google_sheets.sheet_name}\n"
                 
                 sheet_url = self.google_sheets.get_sheet_url()
                 if sheet_url:
-                    response += f"🔗 [スプレッドシートを開く]({sheet_url})"
+                    response += f"[LINK] [スプレッドシートを開く]({sheet_url})"
             else:
-                response = "⚠️ Googleスプレッドシートの認証に問題があります。\n\n"
-                response += "🔧 認証情報を確認してください。"
+                response = "[WARN] Googleスプレッドシートの認証に問題があります。\n\n"
+                response += "[TIP] 認証情報を確認してください。"
         else:
-            response = "📋 現在はローカルモードで動作中です。\n\n"
-            response += "🔧 **Googleスプレッドシート連携を有効にするには:**\n"
+            response = "[TASK] 現在はローカルモードで動作中です。\n\n"
+            response += "[TIP] **Googleスプレッドシート連携を有効にするには:**\n"
             response += "1. Google Cloud Consoleで認証情報を取得\n"
             response += "2. `credentials.json` をプロジェクトルートに配置\n"
             response += "3. 環境変数を設定:\n"
@@ -361,25 +361,25 @@ class TaskHelp(commands.Cog):
     @app_commands.command(name="task_help", description="タスク管理機能のコマンド一覧を表示します")
     async def help(self, interaction: discord.Interaction):
         response = (
-            "**📋 タスク管理機能 コマンド一覧**\n\n"
-            "👉 `/task_add <タイトル> [期限] [優先度] [説明]`\n"
+            "**[TASK] タスク管理機能 コマンド一覧**\n\n"
+            "- `/task_add <タイトル> [期限] [優先度] [説明]`\n"
             "　- タスクを追加します（期限: YYYY-MM-DD、優先度: high/medium/low）\n\n"
-            "👉 `/task_list [状態] [優先度]`\n"
+            "- `/task_list [状態] [優先度]`\n"
             "　- タスク一覧を表示します（状態: all/pending/completed）\n\n"
-            "👉 `/task_complete <タスクID>`\n"
+            "- `/task_complete <タスクID>`\n"
             "　- タスクを完了にします\n\n"
-            "👉 `/task_delete <タスクID>`\n"
+            "- `/task_delete <タスクID>`\n"
             "　- タスクを削除します\n\n"
-            "👉 `/task_due [日数]`\n"
+            "- `/task_due [日数]`\n"
             "　- 期限が近いタスクを表示します（デフォルト: 3日以内）\n\n"
-            "👉 `/task_sync`\n"
+            "- `/task_sync`\n"
             "　- Googleスプレッドシートとの同期状態を確認します\n\n"
-            "👉 `/task_help`\n"
+            "- `/task_help`\n"
             "　- このコマンド一覧を表示します\n\n"
 
-            "💡 **使用例:**\n"
+            "[TIP] **使用例:**\n"
             "`/task_add レポート作成 2025-01-20 high 月次売上レポートの作成`\n\n"
-            "🔄 **Googleスプレッドシート連携**: " + ("有効" if self.bot.get_cog('TaskManager').use_google_sheets else "無効")
+            "[SYNC] **Googleスプレッドシート連携**: " + ("有効" if self.bot.get_cog('TaskManager').use_google_sheets else "無効")
         )
         await interaction.response.send_message(response, ephemeral=True)
 

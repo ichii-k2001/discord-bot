@@ -1,418 +1,67 @@
-# システムアーキテクチャ
+# Discord Bot の構成
 
-## 🎯 概要
+[セットアップ](SETUP.md)で起動した1プロセス内で、FastAPIとdiscord.pyがイベントループを共有します。標準構成の4拡張と12コマンドについては[機能一覧](FEATURES.md)、処理順については[シーケンス図](SEQUENCE_DIAGRAMS.md)を参照してください。
 
-Discord Botは多機能なサーバーサイドアプリケーションとして設計されており、翻訳、スプラトゥーン、QRコード、リマインダー、カレンダー、タスク管理機能を提供します。
-
-## 🏗️ システム全体アーキテクチャ
-
-```mermaid
-graph TB
-    subgraph "Discord Platform"
-        DC[Discord Client]
-        DS[Discord Server]
-    end
-    
-    subgraph "Koyeb Cloud Platform"
-        subgraph "Discord Bot Application"
-            FB[FastAPI Server :8080]
-            BOT[Discord Bot Core]
-            
-            subgraph "Cogs Layer"
-                TC[Translate Cog]
-                SC[Splatoon Cog]
-                QC[QR Cog]
-                RC[Reminder Cog]
-                CC[Calendar Cog]
-                TKC[Task Cog]
-                GC[General Cog]
-            end
-            
-            subgraph "Service Layer"
-                TS[Translate Service]
-                GCS[Google Calendar Service]
-                GSS[Google Sheets Service]
-            end
-            
-            subgraph "Data Layer"
-                JSON[(JSON Files)]
-                CACHE[Memory Cache]
-            end
-        end
-    end
-    
-    subgraph "External Services"
-        GT[Google Translate API]
-        GCA[Google Calendar API]
-        GSA[Google Sheets API]
-    end
-    
-    subgraph "Monitoring"
-        UR[UptimeRobot]
-        GH[GitHub Repository]
-    end
-    
-    %% User Interactions
-    DC --> DS
-    DS --> BOT
-    
-    %% Bot Internal Flow
-    BOT --> TC
-    BOT --> SC
-    BOT --> QC
-    BOT --> RC
-    BOT --> CC
-    BOT --> TKC
-    BOT --> GC
-    
-    %% Service Layer Connections
-    TC --> TS
-    CC --> GCS
-    TKC --> GSS
-    
-    %% Data Connections
-    SC --> JSON
-    RC --> JSON
-    CC --> JSON
-    TKC --> JSON
-    TS --> CACHE
-    
-    %% External API Connections
-    TS --> GT
-    GCS --> GCA
-    GSS --> GSA
-    
-    %% Infrastructure
-    FB --> BOT
-    UR --> FB
-    GH --> Koyeb
-    
-    %% Styling
-    classDef cogClass fill:#e1f5fe
-    classDef serviceClass fill:#f3e5f5
-    classDef dataClass fill:#e8f5e8
-    classDef externalClass fill:#fff3e0
-    
-    class TC,SC,QC,RC,CC,TKC,GC cogClass
-    class TS,GCS,GSS serviceClass
-    class JSON,CACHE dataClass
-    class GT,GCA,GSA,UR,GH externalClass
-```
-
-## 🔧 コンポーネント構成
-
-### 1. **プレゼンテーション層（Cogs）**
-
-```mermaid
-classDiagram
-    class BaseCog {
-        +bot: Bot
-        +__init__(bot)
-        +setup()
-    }
-    
-    class TranslateCog {
-        +translate_service: TranslateService
-        +translate(language, text, show_details)
-        +translate_help()
-        +language_choices: List[Choice]
-    }
-    
-    class SplatoonCog {
-        +formation(pattern)
-        +lookup_weapon(weapon_name)
-        +list_by_role(role_name)
-        +show_pattern(pattern)
-    }
-    
-    class ReminderCog {
-        +reminder_manager: ReminderManager
-        +remind(time, message)
-        +remind_at(date, time, message)
-        +remind_list()
-        +check_reminders()
-    }
-    
-    class QRCog {
-        +generate_qr(text)
-        +qr_help()
-    }
-    
-    class CalendarCog {
-        +google_calendar: GoogleCalendarService
-        +add_event(title, date, time)
-        +list_events(days)
-        +sync_status()
-    }
-    
-    class TaskCog {
-        +google_sheets: GoogleSheetsService
-        +add_task(title, due_date, priority)
-        +complete_task(task_id)
-        +list_tasks(status, priority)
-    }
-    
-    BaseCog <|-- TranslateCog
-    BaseCog <|-- SplatoonCog
-    BaseCog <|-- ReminderCog
-    BaseCog <|-- QRCog
-    BaseCog <|-- CalendarCog
-    BaseCog <|-- TaskCog
-```
-
-### 2. **サービス層**
-
-```mermaid
-classDiagram
-    class TranslateService {
-        +translator: Translator
-        +cache: Dict
-        +user_usage: Dict
-        +LANGUAGES: Dict[ja,en,zh-CN,zh-TW,ko,fr,de,es]
-        +translate_text(text, target_lang, user_id)
-        +check_rate_limit(user_id)
-        +get_cached_translation(text, target_lang)
-        +get_language_choices()
-        +_normalize_language_code(lang_input)
-    }
-    
-    class GoogleCalendarService {
-        +calendar_id: str
-        +credentials_path: str
-        +authenticate()
-        +create_event(title, date, time, description)
-        +get_events(days)
-        +is_available()
-    }
-    
-    class GoogleSheetsService {
-        +spreadsheet_id: str
-        +sheet_name: str
-        +credentials_path: str
-        +authenticate()
-        +add_task(title, due_date, priority, description)
-        +get_tasks(status, priority)
-        +update_task_status(task_id, status)
-    }
-    
-    class ReminderManager {
-        +file_path: str
-        +load_reminders()
-        +save_reminders(reminders)
-        +add_reminder(user_id, channel_id, message, target_time)
-        +get_due_reminders()
-        +remove_reminder(reminder_id)
-    }
-```
-
-## 📊 データフロー図
-
-### 翻訳機能のデータフロー
+## 起動と外部接続
 
 ```mermaid
 flowchart TD
-    A[ユーザー入力] --> B{レート制限チェック}
-    B -->|制限内| C{キャッシュ確認}
-    B -->|制限超過| D[エラー応答]
-    C -->|キャッシュヒット| E[キャッシュから取得]
-    C -->|キャッシュミス| F[Google Translate API]
-    F --> G[翻訳結果]
-    G --> H[キャッシュに保存]
-    H --> I[使用統計更新]
-    E --> I
-    I --> J[Discord応答]
-    
-    style A fill:#e3f2fd
-    style D fill:#ffebee
-    style J fill:#e8f5e8
+    Monitor[HTTP監視] -->|GET または HEAD| Web[FastAPI server.py]
+    Web -->|起動時に非同期タスクを作成| Bot[MultiFeatureBot]
+    Bot <--> Discord[Discord API と Gateway]
+    Bot --> General[general]
+    Bot --> QR[qr]
+    Bot --> Reminder[reminder]
+    Bot --> Translate[translate]
+    QR --> Image[qrcode と Pillow]
+    Reminder <--> File[data/reminders.json]
+    Translate --> Service[TranslateService]
+    Service --> Cache[メモリ内キャッシュと利用履歴]
+    Service -->|キャッシュにない場合| Google[deep-translator 経由で Google 翻訳]
 ```
 
-### リマインダー機能のデータフロー
+`app/bot.py` が `.env` を読み込みます。`server.py` は `DISCORD_TOKEN` がないと起動を中断します。トークンがある場合は `bot.start` をバックグラウンドで開始します。HTTP応答だけではログインやコマンド同期の成否は分かりません。
+
+## クラスと責務
 
 ```mermaid
-flowchart TD
-    A[リマインダー設定] --> B[時間解析]
-    B --> C{有効な時間?}
-    C -->|Yes| D[JSON保存]
-    C -->|No| E[エラー応答]
-    D --> F[設定完了応答]
-    
-    G[バックグラウンドタスク] --> H[JSON読み込み]
-    H --> I{期限チェック}
-    I -->|期限到達| J[Discord通知]
-    I -->|未到達| K[待機]
-    J --> L[リマインダー削除]
-    
-    style A fill:#e3f2fd
-    style E fill:#ffebee
-    style F fill:#e8f5e8
-    style J fill:#fff3e0
+classDiagram
+    Bot <|-- MultiFeatureBot
+    Cog <|-- GeneralHelp
+    Cog <|-- QRCodeGenerator
+    Cog <|-- QRHelp
+    Cog <|-- ReminderCog
+    Cog <|-- ReminderHelp
+    Cog <|-- TranslateCog
+    ReminderCog --> ReminderManager
+    ReminderCog --> ClearConfirmView
+    View <|-- ClearConfirmView
+    TranslateCog --> TranslateService
 ```
 
-## 🚀 デプロイメント構成
+`Bot` と `Cog` は `discord.ext.commands`、`View` は `discord.ui` のクラスです。
 
-```mermaid
-graph TB
-    subgraph "Development"
-        DEV[Local Development]
-        GIT[Git Repository]
-    end
-    
-    subgraph "GitHub"
-        REPO[GitHub Repository]
-        ACTIONS[GitHub Actions]
-    end
-    
-    subgraph "Koyeb Platform"
-        BUILD[Build Process]
-        DEPLOY[Deployment]
-        APP[Running Application]
-        
-        subgraph "Application Runtime"
-            FASTAPI[FastAPI Server :8080]
-            DISCORD[Discord Bot]
-            COGS[Loaded Cogs]
-        end
-    end
-    
-    subgraph "External Monitoring"
-        UPTIME[UptimeRobot]
-        HEALTH[Health Checks]
-    end
-    
-    subgraph "External APIs"
-        GOOGLE[Google APIs]
-        DISCORD_API[Discord API]
-    end
-    
-    %% Development Flow
-    DEV --> GIT
-    GIT --> REPO
-    
-    %% Deployment Flow
-    REPO --> BUILD
-    BUILD --> DEPLOY
-    DEPLOY --> APP
-    
-    %% Runtime Connections
-    APP --> FASTAPI
-    APP --> DISCORD
-    DISCORD --> COGS
-    
-    %% External Connections
-    UPTIME --> FASTAPI
-    HEALTH --> FASTAPI
-    COGS --> GOOGLE
-    DISCORD --> DISCORD_API
-    
-    %% Styling
-    classDef devClass fill:#e3f2fd
-    classDef deployClass fill:#f3e5f5
-    classDef runtimeClass fill:#e8f5e8
-    classDef externalClass fill:#fff3e0
-    
-    class DEV,GIT devClass
-    class REPO,ACTIONS,BUILD,DEPLOY deployClass
-    class APP,FASTAPI,DISCORD,COGS runtimeClass
-    class UPTIME,HEALTH,GOOGLE,DISCORD_API externalClass
-```
+| 拡張 | 処理とデータの扱い |
+|---|---|
+| `general` | ヘルプとGatewayのレイテンシを本人だけに表示します。 |
+| `qr` | 入力全体からPNGをメモリ上で生成し、Embedと一緒に添付します。 |
+| `reminder` | `ReminderManager` がJSONを読み書きします。Botの準備完了後、1分ごとに通知対象を確認します。全削除の確認には `ClearConfirmView` を使います。 |
+| `translate` | 入力と利用上限を確認してキャッシュを検索します。外部翻訳はスレッドで実行し、`asyncio.wait_for` に8秒を指定します。 |
 
-## 🔄 技術スタック
+## 設定と運用
 
-### **フロントエンド**
-- **Discord Client**: ユーザーインターフェース
-- **Discord Slash Commands**: コマンド入力システム
+- DockerfileはPython 3.11、タイムゾーン `Asia/Tokyo`、Uvicornのポート8080を使用します。依存関係は [requirements.txt](../requirements.txt) で管理します。
+- リマインダーの日時は実行環境のローカル時刻に依存します。複数プロセスでJSONを共有すると、更新の競合や重複通知が起こり得ます。
+- `app/services/translate_service.py` の固定値は原文300文字、キャッシュ1,000件、ユーザーごとに1分3回・1時間20回・1日50回です。`.env.example` の `TRANSLATE_CACHE_SIZE` と `TRANSLATE_MAX_TEXT_LENGTH` は読み込まれません。
+- 翻訳キャッシュと利用履歴はプロセスごとに保持され、再起動で消えます。リマインダーを引き継ぐには `data/` を永続化してください。
 
-### **バックエンド**
-- **Python 3.11+**: メインプログラミング言語
-- **discord.py 2.3.2+**: Discord API ライブラリ
-- **FastAPI**: Web サーバーフレームワーク
-- **uvicorn**: ASGI サーバー
+## 実装済み・無効化中の拡張
 
-### **外部サービス**
-- **Google Translate API**: 翻訳機能
-- **Google Calendar API**: カレンダー連携
-- **Google Sheets API**: タスク管理連携
+`setup_hook` で次の2拡張の読み込みがコメントアウトされています。環境変数だけでは有効になりません。
 
-### **データストレージ**
-- **JSON Files**: ローカルデータ永続化
-- **Memory Cache**: 翻訳結果キャッシュ
-- **Google Services**: クラウドデータ同期
+| 拡張 | Cog | ローカル保存先 | 外部サービス |
+|---|---|---|---|
+| `calendar` | CalendarManager、CalendarHelp | `data/events.json` | [GoogleCalendarService](GOOGLE_CALENDAR_SETUP.md) |
+| `tasks` | TaskManager、TaskHelp | `data/tasks.json` | [GoogleSheetsService](GOOGLE_SHEETS_SETUP.md) |
 
-### **インフラストラクチャ**
-- **Koyeb**: クラウドホスティング
-- **GitHub**: ソースコード管理
-- **UptimeRobot**: 監視・ヘルスチェック
-
-## 🛡️ セキュリティ・制限
-
-### **レート制限**
-- 翻訳機能: ユーザー毎に1分3回、1時間20回、1日50回
-- リマインダー: 最大30日間設定可能
-- QRコード: 特別な制限なし
-
-### **データ保護**
-- 環境変数による機密情報管理
-- Google API認証情報の安全な保存
-- ユーザーデータの最小限収集
-
-### **エラーハンドリング**
-- 各機能での包括的例外処理
-- ユーザーフレンドリーなエラーメッセージ
-- ログ記録とデバッグ情報
-
-## 📈 スケーラビリティ
-
-### **現在の制限**
-- 単一インスタンス実行
-- メモリベースキャッシュ
-- ローカルJSONファイル
-
-### **将来の拡張**
-- データベース連携（PostgreSQL/MongoDB）
-- Redis キャッシュ
-- マルチインスタンス対応
-- 負荷分散
-
-## 🔧 設定管理
-
-### **環境変数**
-```bash
-# 必須
-DISCORD_TOKEN=your_discord_token
-
-# Google連携（オプション）
-GOOGLE_CREDENTIALS_PATH=credentials.json
-GOOGLE_CALENDAR_ID=primary
-GOOGLE_SPREADSHEET_ID=your_spreadsheet_id
-GOOGLE_SHEET_NAME=Tasks
-
-# 翻訳機能設定（オプション）
-TRANSLATE_CACHE_SIZE=1000
-TRANSLATE_MAX_TEXT_LENGTH=300
-```
-
-### **設定ファイル**
-- `data/weapon_to_groups.json`: スプラトゥーンブキデータ
-- `data/team_patterns.json`: チーム編成パターン
-- `data/reminders.json`: リマインダーデータ（自動生成）
-- `data/events.json`: カレンダーデータ（自動生成）
-- `data/tasks.json`: タスクデータ（自動生成）
-
-## 🚀 パフォーマンス特性
-
-### **応答時間**
-- 一般コマンド: < 100ms
-- 翻訳機能: 1-3秒（キャッシュ時 < 100ms）
-- QRコード生成: < 500ms
-- Google API連携: 1-5秒
-
-### **メモリ使用量**
-- ベースBot: ~50MB
-- 翻訳キャッシュ: ~10MB（1000エントリ）
-- JSONデータ: < 1MB
-
-### **同時処理**
-- 非同期処理による高い応答性
-- 翻訳API呼び出しの並列実行
-- バックグラウンドタスクの独立実行
+認証情報と生成されたトークンはリポジトリに含めないでください。
