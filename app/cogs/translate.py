@@ -38,7 +38,7 @@ class TranslateCog(commands.Cog):
                 # 対応言語一覧を表示
                 lang_list = []
                 for code, info in self.translate_service.LANGUAGES.items():
-                    lang_list.append(f"{info['flag']} `{code}` - {info['name']}")
+                    lang_list.append(f"`{code}` - {info['name']}")
                 
                 embed.add_field(
                     name="対応言語",
@@ -55,14 +55,13 @@ class TranslateCog(commands.Cog):
             source_info = self.translate_service.get_language_info(result['source_lang'])
             target_info = self.translate_service.get_language_info(result['target_lang'])
             
-            # 国旗絵文字取得（フォールバック付き）
-            source_flag = source_info.get('flag', '🌐')
-            target_flag = target_info.get('flag', '🌐')
-            
+            source_name = source_info.get('name', '自動判定')
+            target_name = target_info.get('name', result['target_lang'])
+
             # 埋め込みメッセージ作成
             embed = discord.Embed(
                 title="[TRANS] 翻訳結果",
-                description=f"{source_flag} → {target_flag}",
+                description=f"{source_name} → {target_name}",
                 color=0x4285f4
             )
             
@@ -90,7 +89,7 @@ class TranslateCog(commands.Cog):
             
             # 使用統計とフッター情報
             user_stats = self.translate_service.get_user_stats(interaction.user.id)
-            cache_indicator = "💾" if result.get('cached', False) else ""
+            cache_indicator = "[CACHE]" if result.get('cached', False) else ""
             
             footer_text = (
                 f"今日の使用: {user_stats['daily']}/{self.translate_service.RATE_LIMITS['per_day']} | "
@@ -139,7 +138,7 @@ class TranslateCog(commands.Cog):
                 "```\n"
                 "**例:**\n"
                 "`/translate language:en text:今日はいい天気ですね` → 翻訳結果のみ\n"
-                "`/translate language:[FLAG] 日本語 (ja) text:Hello` → 選択肢から選択\n"
+                "`/translate language:日本語 (ja) text:Hello` → 選択肢から選択\n"
                 "`/translate language:ja text:Hello show_details:True` → 詳細+コピー用"
             ),
             inline=False
@@ -148,7 +147,7 @@ class TranslateCog(commands.Cog):
         # 対応言語
         lang_list = []
         for code, info in self.translate_service.LANGUAGES.items():
-            lang_list.append(f"{info['flag']} `{code}` - {info['name']}")
+            lang_list.append(f"`{code}` - {info['name']}")
         
         embed.add_field(
             name="[TRANS] 対応言語",

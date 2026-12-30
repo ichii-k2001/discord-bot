@@ -27,14 +27,14 @@ class TranslateService:
         
         # 対応言語
         self.LANGUAGES = {
-            'ja': {'name': '日本語', 'flag': '🇯🇵'},
-            'en': {'name': 'English', 'flag': '🇺🇸'},
-            'zh-CN': {'name': '中文（简体）', 'flag': '🇨🇳'},
-            'zh-TW': {'name': '中文（繁體）', 'flag': '🇹🇼'},
-            'ko': {'name': '한국어', 'flag': '🇰🇷'},
-            'fr': {'name': 'Français', 'flag': '🇫🇷'},
-            'de': {'name': 'Deutsch', 'flag': '🇩🇪'},
-            'es': {'name': 'Español', 'flag': '🇪🇸'}
+            'ja': {'name': '日本語'},
+            'en': {'name': 'English'},
+            'zh-CN': {'name': '中文（简体）'},
+            'zh-TW': {'name': '中文（繁體）'},
+            'ko': {'name': '한국어'},
+            'fr': {'name': 'Français'},
+            'de': {'name': 'Deutsch'},
+            'es': {'name': 'Español'}
         }
 
     def is_valid_language(self, lang_code: str) -> bool:
@@ -47,7 +47,7 @@ class TranslateService:
         if lang_input in self.LANGUAGES:
             return lang_input
         
-        # 選択肢形式「🇯🇵 日本語 (ja)」から言語コードを抽出
+        # 選択肢形式「日本語 (ja)」から言語コードを抽出
         if '(' in lang_input and ')' in lang_input:
             # 最後の括弧内の内容を抽出
             start = lang_input.rfind('(')
@@ -69,8 +69,8 @@ class TranslateService:
         from discord import app_commands
         choices = []
         for code, info in self.LANGUAGES.items():
-            # 選択肢の表示名を「国旗 言語名 (コード)」の形式にする
-            display_name = f"{info['flag']} {info['name']} ({code})"
+            # 選択肢の表示名を「言語名 (コード)」の形式にする
+            display_name = f"{info['name']} ({code})"
             choices.append(app_commands.Choice(name=display_name, value=code))
         return choices
 
@@ -181,7 +181,7 @@ class TranslateService:
         if not can_proceed:
             return {
                 'success': False,
-                'error': f'🚫 {limit_message}',
+                'error': f'[WARN] {limit_message}',
                 'error_type': 'rate_limit'
             }
         
@@ -231,13 +231,13 @@ class TranslateService:
         except asyncio.TimeoutError:
             return {
                 'success': False,
-                'error': '⏱️ 翻訳処理がタイムアウトしました。テキストを短くして再試行してください',
+                'error': '[WARN] 翻訳処理がタイムアウトしました。テキストを短くして再試行してください',
                 'error_type': 'timeout'
             }
         except Exception as e:
             return {
                 'success': False,
-                'error': f'🔧 翻訳サービスエラー: {str(e)}',
+                'error': f'[ERROR] 翻訳サービスエラー: {str(e)}',
                 'error_type': 'api_error'
             }
 

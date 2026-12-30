@@ -11,7 +11,7 @@ app = FastAPI()
 @app.head("/", include_in_schema=False)
 async def health_check():
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    print(f"✅ UptimeRobot ping received at {now}")
+    print(f"[OK] UptimeRobot ping received at {now}")
     return JSONResponse(content={"message": "Bot is running!"})
 
 @app.on_event("startup")

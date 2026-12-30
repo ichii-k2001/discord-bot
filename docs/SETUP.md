@@ -1,8 +1,10 @@
 # セットアップガイド
 
-## 🚀 クイックスタート
+## クイックスタート
 
 ### 1. 環境準備
+
+Dockerfileと同じ Python 3.11 を推奨します。
 
 ```bash
 # リポジトリをクローン
@@ -30,22 +32,13 @@ copy .env.example .env  # Windows
 `.env` ファイルを編集：
 ```env
 DISCORD_TOKEN=your_actual_discord_token_here
-
-# Google Calendar API連携（オプション）
-GOOGLE_CREDENTIALS_PATH=credentials.json
-GOOGLE_CALENDAR_ID=primary
-
-# Google Sheets API連携（オプション）
-GOOGLE_SPREADSHEET_ID=your_spreadsheet_id
-GOOGLE_SHEET_NAME=Tasks
 ```
 
 **必須設定:**
 - `DISCORD_TOKEN`: Discord Bot のトークン
 
-**オプション設定:**
-- Google連携を使用しない場合は、Google関連の環境変数は設定不要
-- ローカルJSONファイルでの動作が可能
+Google CalendarとSheetsのCogは無効化中です。環境変数を追加してもコマンドは登録されません。
+開発時は[Calendar](GOOGLE_CALENDAR_SETUP.md)と[Sheets](GOOGLE_SHEETS_SETUP.md)の前提条件を確認してください。
 
 ### 3. ローカル実行
 
@@ -53,9 +46,12 @@ GOOGLE_SHEET_NAME=Tasks
 uvicorn server:app --host 0.0.0.0 --port 8080
 ```
 
-ブラウザで http://localhost:8080 にアクセスして動作確認。
+1. `curl -fsS http://localhost:8080/` でHTTP応答を確認します。Botの接続状態にかかわらず固定のJSONを返します。
+2. ログで4つのCogの読み込み、`Synced 12 commands` と `[START] Bot is ready!` を確認します。
+3. 招待先で `/ping` を実行し、応答時間が返ることを確認します。
 
-## 🔧 Discord Bot設定
+
+## Discord Bot設定
 
 ### 1. Discord Developer Portal
 
@@ -75,16 +71,18 @@ uvicorn server:app --host 0.0.0.0 --port 8080
   - Use Slash Commands
   - Read Message History
   - Embed Links
+  - View Channel
+  - Attach Files（QR画像の添付）
+  - Send Messages in Threads（スレッドで通知する場合）
 
 生成されたURLでBotをサーバーに招待。
 
-## 📁 データファイル設定
+## データファイル設定
 
-### スプラトゥーン機能のカスタマイズ
+リマインダーは作業ディレクトリの `data/reminders.json` に保存されます。
+再デプロイ後も通知を保持するには `data/` に書き込み可能な永続ストレージを用意してください。
 
-`data/weapon_to_groups.json` と `data/team_patterns.json` を編集して、ブキデータや編成パターンをカスタマイズできます。
-
-## 🌐 Koyebデプロイ
+## Koyebデプロイ
 
 ### 1. GitHub準備
 
@@ -107,27 +105,19 @@ git push origin main
 
 UptimeRobot等でKoyebのURLを定期監視設定。
 
-## 🔍 トラブルシューティング
+## トラブルシューティング
 
 ### よくある問題
 
 **Q: コマンドが表示されない**
-A: Discord側の同期に時間がかかる場合があります。最大1時間程度お待ちください。
+A: Cogの読み込みエラー、同期ログ、招待時のスコープを確認してください。CalendarとSheetsは標準構成では利用できません。
 
 **Q: データファイルが見つからない**
 A: `data/` ディレクトリが存在することを確認してください。初回実行時に自動生成されます。
 
-**Q: Google連携が動作しない**
-A: 以下を確認してください：
-- `credentials.json` が正しい場所に配置されているか
-- 環境変数が正しく設定されているか
-- `/calendar_sync` や `/task_sync` コマンドで状態を確認
-
-**Q: プライバシー設定が反映されない**
-A: `/privacy_status` で現在の設定を確認し、必要に応じて `/privacy_mode` で変更してください。
-
 **Q: Botがオフラインになる**
-A: UptimeRobotでの監視設定を確認してください。
+A: HTTP監視だけではDiscordの切断を検出できません。トークンの設定、Discord APIとGatewayへの接続、起動ログを確認してください。
+
 
 ### ログ確認
 
@@ -136,6 +126,6 @@ A: UptimeRobotでの監視設定を確認してください。
 uvicorn server:app --host 0.0.0.0 --port 8080 --log-level debug
 ```
 
-## 📞 サポート
+## サポート
 
 問題が解決しない場合は、GitHubのIssuesで報告してください。

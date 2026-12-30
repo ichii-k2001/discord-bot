@@ -360,26 +360,26 @@ class ReminderCog(commands.Cog):
                 thread_count = len(thread_users)
                 if thread_count > 0:
                     await interaction.response.send_message(
-                        f"✅ **リマインダー設定完了**\n\n"
-                        f"⏰ **実行時刻:** {formatted_datetime}\n"
-                        f"💬 **メッセージ:** {message}\n"
-                        f"📝 **スレッドメンション:** {thread_count}人\n"
-                        f"🆔 **ID:** 設定中..."
+                        f"[OK] **リマインダー設定完了**\n\n"
+                        f"[REMIND] **実行時刻:** {formatted_datetime}\n"
+                        f"[INFO] **メッセージ:** {message}\n"
+                        f"[INFO] **スレッドメンション:** {thread_count}人\n"
+                        f"[UTIL] **ID:** 設定中..."
                     )
                 else:
                     await interaction.response.send_message(
-                        f"✅ **リマインダー設定完了**\n\n"
-                        f"⏰ **実行時刻:** {formatted_datetime}\n"
-                        f"💬 **メッセージ:** {message}\n"
-                        f"📝 **スレッドメンション:** なし（他のユーザーが見つかりませんでした）\n"
-                        f"🆔 **ID:** 設定中..."
+                        f"[OK] **リマインダー設定完了**\n\n"
+                        f"[REMIND] **実行時刻:** {formatted_datetime}\n"
+                        f"[INFO] **メッセージ:** {message}\n"
+                        f"[INFO] **スレッドメンション:** なし（他のユーザーが見つかりませんでした）\n"
+                        f"[UTIL] **ID:** 設定中..."
                     )
             else:
                 await interaction.response.send_message(
-                    f"✅ **リマインダー設定完了**\n\n"
-                    f"⏰ **実行時刻:** {formatted_datetime}\n"
-                    f"💬 **メッセージ:** {message}\n"
-                    f"🆔 **ID:** 設定中..."
+                    f"[OK] **リマインダー設定完了**\n\n"
+                    f"[REMIND] **実行時刻:** {formatted_datetime}\n"
+                    f"[INFO] **メッセージ:** {message}\n"
+                    f"[UTIL] **ID:** 設定中..."
                 )
             
             # リマインダーをJSONに保存
@@ -397,31 +397,31 @@ class ReminderCog(commands.Cog):
             if mention_thread_users and hasattr(interaction.channel, 'parent'):
                 if thread_users:
                     await interaction.edit_original_response(content=
-                        f"✅ **リマインダー設定完了**\n\n"
-                        f"⏰ **実行時刻:** {formatted_datetime}\n"
-                        f"💬 **メッセージ:** {message}\n"
-                        f"📝 **スレッドメンション:** {len(thread_users)}人\n"
-                        f"🆔 **ID:** `{short_id}` (削除時に使用)"
+                        f"[OK] **リマインダー設定完了**\n\n"
+                        f"[REMIND] **実行時刻:** {formatted_datetime}\n"
+                        f"[INFO] **メッセージ:** {message}\n"
+                        f"[INFO] **スレッドメンション:** {len(thread_users)}人\n"
+                        f"[UTIL] **ID:** `{short_id}` (削除時に使用)"
                     )
                 else:
                     await interaction.edit_original_response(content=
-                        f"✅ **リマインダー設定完了**\n\n"
-                        f"⏰ **実行時刻:** {formatted_datetime}\n"
-                        f"💬 **メッセージ:** {message}\n"
-                        f"📝 **スレッドメンション:** なし（他のユーザーが見つかりませんでした）\n"
-                        f"🆔 **ID:** `{short_id}` (削除時に使用)"
+                        f"[OK] **リマインダー設定完了**\n\n"
+                        f"[REMIND] **実行時刻:** {formatted_datetime}\n"
+                        f"[INFO] **メッセージ:** {message}\n"
+                        f"[INFO] **スレッドメンション:** なし（他のユーザーが見つかりませんでした）\n"
+                        f"[UTIL] **ID:** `{short_id}` (削除時に使用)"
                     )
             else:
                 await interaction.edit_original_response(content=
-                    f"✅ **リマインダー設定完了**\n\n"
-                    f"⏰ **実行時刻:** {formatted_datetime}\n"
-                    f"💬 **メッセージ:** {message}\n"
-                    f"🆔 **ID:** `{short_id}` (削除時に使用)"
+                    f"[OK] **リマインダー設定完了**\n\n"
+                    f"[REMIND] **実行時刻:** {formatted_datetime}\n"
+                    f"[INFO] **メッセージ:** {message}\n"
+                    f"[UTIL] **ID:** `{short_id}` (削除時に使用)"
                 )
                 
         except Exception as e:
             await interaction.response.send_message(
-                f"❌ リマインダー設定エラー: {str(e)}", 
+                f"[ERROR] リマインダー設定エラー: {str(e)}",
                 ephemeral=True
             )
     
@@ -511,7 +511,7 @@ class ReminderCog(commands.Cog):
             
             if not user_reminders:
                 await interaction.response.send_message(
-                    "📝 設定中のリマインダーはありません", 
+                    "[INFO] 設定中のリマインダーはありません",
                     ephemeral=True
                 )
                 return
@@ -519,7 +519,7 @@ class ReminderCog(commands.Cog):
             # リマインダーを時刻順にソート
             user_reminders.sort(key=lambda x: x["target_time"])
             
-            response = "**⏰ あなたのリマインダー一覧**\n\n"
+            response = "**[REMIND] あなたのリマインダー一覧**\n\n"
             
             for i, reminder in enumerate(user_reminders[:10], 1):  # 最大10件表示
                 target_time = datetime.fromisoformat(reminder["target_time"])
@@ -527,28 +527,28 @@ class ReminderCog(commands.Cog):
                 
                 thread_info = ""
                 if reminder["mention_thread_users"] and reminder["thread_users"]:
-                    thread_info = f"📝 スレッド{len(reminder['thread_users'])}人"
+                    thread_info = f"[INFO] スレッド{len(reminder['thread_users'])}人"
                 else:
-                    thread_info = "👤 個人"
+                    thread_info = "[INFO] 個人"
                 
                 # UUIDの最初の8文字を表示
                 short_id = reminder["id"][:8]
                 response += (
                     f"**{i}.** `{short_id}`\n"
-                    f"⏰ **{formatted_time}** | {thread_info}\n"
-                    f"💬 {reminder['message']}\n\n"
+                    f"[REMIND] **{formatted_time}** | {thread_info}\n"
+                    f"[INFO] {reminder['message']}\n\n"
                 )
             
             if len(user_reminders) > 10:
                 response += f"\n... 他 {len(user_reminders) - 10} 件"
             
-            response += "\n💡 削除するには `/remind_delete <ID>` を使用してください"
+            response += "\n[TIP] 削除するには `/remind_delete <ID>` を使用してください"
             
             await interaction.response.send_message(response, ephemeral=True)
             
         except Exception as e:
             await interaction.response.send_message(
-                f"❌ リマインダー一覧取得エラー: {str(e)}", 
+                f"[ERROR] リマインダー一覧取得エラー: {str(e)}",
                 ephemeral=True
             )
 
@@ -571,8 +571,8 @@ class ReminderCog(commands.Cog):
             
             if not target_reminder:
                 await interaction.response.send_message(
-                    f"❌ ID `{reminder_id}` のリマインダーが見つかりません。\n"
-                    f"💡 `/remind_list` でIDを確認してください。",
+                    f"[ERROR] ID `{reminder_id}` のリマインダーが見つかりません。\n"
+                    f"[TIP] `/remind_list` でIDを確認してください。",
                     ephemeral=True
                 )
                 return
@@ -584,7 +584,7 @@ class ReminderCog(commands.Cog):
             formatted_time = target_time.strftime("%Y年%m月%d日 %H:%M")
             
             await interaction.response.send_message(
-                f"✅ リマインダーを削除しました\n"
+                f"[OK] リマインダーを削除しました\n"
                 f"**時刻:** {formatted_time}\n"
                 f"**メッセージ:** {target_reminder['message']}",
                 ephemeral=True
@@ -592,7 +592,7 @@ class ReminderCog(commands.Cog):
             
         except Exception as e:
             await interaction.response.send_message(
-                f"❌ リマインダー削除エラー: {str(e)}", 
+                f"[ERROR] リマインダー削除エラー: {str(e)}",
                 ephemeral=True
             )
 
@@ -605,7 +605,7 @@ class ReminderCog(commands.Cog):
             
             if not user_reminders:
                 await interaction.response.send_message(
-                    "📝 削除するリマインダーがありません", 
+                    "[INFO] 削除するリマインダーがありません",
                     ephemeral=True
                 )
                 return
@@ -615,7 +615,7 @@ class ReminderCog(commands.Cog):
             view = ClearConfirmView(self.reminder_manager, interaction.user.id, count)
             
             await interaction.response.send_message(
-                f"⚠️ **確認**\n"
+                f"[WARN] **確認**\n"
                 f"設定中のリマインダー **{count}件** を全て削除しますか？\n"
                 f"この操作は取り消せません。",
                 view=view,
@@ -624,7 +624,7 @@ class ReminderCog(commands.Cog):
             
         except Exception as e:
             await interaction.response.send_message(
-                f"❌ リマインダー全削除エラー: {str(e)}", 
+                f"[ERROR] リマインダー全削除エラー: {str(e)}",
                 ephemeral=True
             )
 
@@ -636,7 +636,7 @@ class ReminderHelp(commands.Cog):
     @app_commands.command(name="remind_help", description="リマインダー機能のヘルプを表示します")
     async def help(self, interaction: discord.Interaction):
         response = (
-            "**⏰ リマインダー機能**\n\n"
+            "**[REMIND] リマインダー機能**\n\n"
             "**基本コマンド:**\n"
             "• `/remind <時間> [メッセージ]` - 相対時間リマインダー\n"
             "• `/remind_at <日付> <時刻> [メッセージ]` - 絶対時間リマインダー\n"
@@ -665,10 +665,10 @@ class ClearConfirmView(discord.ui.View):
         self.user_id = user_id
         self.count = count
 
-    @discord.ui.button(label="削除する", style=discord.ButtonStyle.danger, emoji="🗑️")
+    @discord.ui.button(label="削除する", style=discord.ButtonStyle.danger)
     async def confirm_clear(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
-            await interaction.response.send_message("❌ この操作は実行できません", ephemeral=True)
+            await interaction.response.send_message("[ERROR] この操作は実行できません", ephemeral=True)
             return
         
         try:
@@ -680,23 +680,23 @@ class ClearConfirmView(discord.ui.View):
             self.reminder_manager.save_reminders(other_reminders)
             
             await interaction.response.edit_message(
-                content=f"✅ リマインダー **{self.count}件** を全て削除しました",
+                content=f"[OK] リマインダー **{self.count}件** を全て削除しました",
                 view=None
             )
         except Exception as e:
             await interaction.response.edit_message(
-                content=f"❌ 削除に失敗しました: {str(e)}",
+                content=f"[ERROR] 削除に失敗しました: {str(e)}",
                 view=None
             )
 
-    @discord.ui.button(label="キャンセル", style=discord.ButtonStyle.secondary, emoji="❌")
+    @discord.ui.button(label="キャンセル", style=discord.ButtonStyle.secondary)
     async def cancel_clear(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
-            await interaction.response.send_message("❌ この操作は実行できません", ephemeral=True)
+            await interaction.response.send_message("[ERROR] この操作は実行できません", ephemeral=True)
             return
         
         await interaction.response.edit_message(
-            content="❌ リマインダーの全削除をキャンセルしました",
+            content="[ERROR] リマインダーの全削除をキャンセルしました",
             view=None
         )
 
@@ -708,15 +708,15 @@ class ClearConfirmView(discord.ui.View):
 
 async def setup(bot):
     try:
-        print("🔄 Setting up ReminderCog...")
+        print("[INIT] Setting up ReminderCog...")
         await bot.add_cog(ReminderCog(bot))
-        print("✅ ReminderCog added successfully")
+        print("[OK] ReminderCog added successfully")
         
-        print("🔄 Setting up ReminderHelp...")
+        print("[INIT] Setting up ReminderHelp...")
         await bot.add_cog(ReminderHelp(bot))
-        print("✅ ReminderHelp added successfully")
+        print("[OK] ReminderHelp added successfully")
         
-        print("✅ Reminder module setup complete")
+        print("[OK] Reminder module setup complete")
     except Exception as e:
-        print(f"❌ Reminder module setup failed: {e}")
+        print(f"[ERROR] Reminder module setup failed: {e}")
         raise

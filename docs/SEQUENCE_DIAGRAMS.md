@@ -1,324 +1,104 @@
 # シーケンス図
 
-## 🎯 概要
+## 概要
 
 Discord Botの各機能における処理フローを詳細に示すシーケンス図集です。ユーザーの操作から最終的な応答まで、システム内部の動作を時系列で表現しています。
 
-## 🚀 基本機能
+## 基本機能
 
-### 1. Bot起動・初期化プロセス
-
-```mermaid
-sequenceDiagram
-    participant K as Koyeb Platform
-    participant F as FastAPI Server
-    participant B as Discord Bot
-    participant D as Discord API
-    participant C as Cogs
-    participant S as Services
-    
-    K->>F: アプリケーション起動
-    F->>B: Bot インスタンス作成
-    B->>B: 環境変数読み込み
-    
-    Note over B: setup_hook() 実行
-    B->>C: Cog読み込み開始
-    
-    loop 各Cogの読み込み
-        B->>C: load_extension()
-        C->>S: サービス初期化
-        S-->>C: 初期化完了
-        C-->>B: Cog読み込み完了
-    end
-    
-    B->>D: スラッシュコマンド同期
-    D-->>B: 同期完了
-    
-    B->>D: Bot ログイン
-    D-->>B: ログイン成功
-    
-    Note over B: on_ready イベント
-    B->>B: 起動完了ログ出力
-    
-    F-->>K: ヘルスチェック応答開始
-```
-
-### 2. エラーハンドリング
+### 起動とヘルスチェック
 
 ```mermaid
 sequenceDiagram
-    participant U as User
+    participant F as FastAPI
+    participant B as MultiFeatureBot
     participant D as Discord
-    participant B as Bot
-    participant C as Cog
-    participant S as Service
-    participant L as Logger
-    
-    U->>D: コマンド実行
-    D->>B: インタラクション受信
-    B->>C: コマンド処理
-    
-    alt 正常処理
-        C->>S: サービス呼び出し
-        S-->>C: 処理結果
-        C->>D: 成功応答
-        D-->>U: 結果表示
-    else サービスエラー
-        C->>S: サービス呼び出し
-        S-->>C: エラー発生
-        C->>L: エラーログ記録
-        C->>D: エラー応答（ephemeral）
-        D-->>U: エラーメッセージ表示
-    else 予期しないエラー
-        C->>C: 例外発生
-        C->>L: 例外ログ記録
-        C->>D: 汎用エラー応答
-        D-->>U: "予期しないエラーが発生しました"
-    end
-```
-
-## 🌐 翻訳機能
-
-### 3. 翻訳処理（成功パターン）
-
-```mermaid
-sequenceDiagram
-    participant U as User
-    participant D as Discord
-    participant TC as TranslateCog
-    participant TS as TranslateService
-    participant C as Cache
-    participant GT as Google Translate
-    participant DB as Usage DB
-    
-    U->>D: /translate language:🇺🇸 English (en) text:こんにちは
-    D->>TC: interaction受信
-    TC->>D: defer()応答
-    
-    TC->>TS: translate_text(text, lang, user_id)
-    
-    Note over TS: 入力検証
-    TS->>TS: 文字数チェック (≤300)
-    TS->>TS: 言語コード検証
-    
-    Note over TS: レート制限チェック
-    TS->>DB: ユーザー使用履歴取得
-    TS->>TS: 制限内か判定
-    
-    Note over TS: キャッシュ確認
-    TS->>C: キャッシュ検索
-    
-    alt キャッシュヒット
-        C-->>TS: キャッシュ結果
-        TS->>DB: 使用回数記録
-        TS-->>TC: 翻訳結果（cached: true）
-    else キャッシュミス
-        TS->>GT: 翻訳API呼び出し
-        GT-->>TS: 翻訳結果
-        TS->>C: 結果をキャッシュ
-        TS->>DB: 使用回数記録
-        TS->>TS: 統計情報更新
-        TS-->>TC: 翻訳結果（cached: false）
-    end
-    
-    TC->>TC: Embed作成
-    alt 詳細表示モード
-        TC->>TC: 使用統計取得
-        TC->>D: followup.send(embed)
-        D-->>U: 詳細翻訳結果表示
-        TC->>D: followup.send(コピー用テキスト)
-        D-->>U: 📋 コピー用テキスト表示
-    else シンプル表示モード（デフォルト）
-        TC->>TC: 使用統計確認
-        alt 使用制限10回以下
-            TC->>D: followup.send(text + 警告)
-            D-->>U: 翻訳結果 + 使用量警告
-        else 使用制限十分
-            TC->>D: followup.send(text)
-            D-->>U: 翻訳結果のみ表示
+    participant M as HTTP監視
+    alt DISCORD_TOKEN が空
+        F->>F: RuntimeError で起動中断
+    else 設定済み
+        F->>B: create_task で bot.start を開始
+        par HTTP
+            M->>F: GET または HEAD /
+            F-->>M: 200（GET は固定の JSON）
+        and Botの正常起動
+            B->>D: ログイン認証
+            D-->>B: 認証成功
+            B->>B: setup_hook で qr、reminder、general、translate を読み込み
+            B->>D: tree.sync
+            D-->>B: 同期結果
+            B->>D: Gateway 接続
+            D-->>B: READY
+            B->>B: on_ready で起動完了を記録
         end
     end
 ```
 
-### 4. 言語選択・正規化機能
+各拡張の読み込み失敗は個別に記録されます。同期失敗時も処理は続くため、起動完了ログと同期件数の両方を確認します。
+
+### 基本コマンド
 
 ```mermaid
 sequenceDiagram
-    participant U as User
     participant D as Discord
-    participant TC as TranslateCog
-    participant TS as TranslateService
-    
-    Note over U: /translate コマンド入力開始
-    U->>D: /translate と入力
-    D->>TC: コマンド補完要求
-    
-    TC->>TS: get_language_choices()
-    TS->>TS: LANGUAGES辞書から選択肢生成
-    
-    loop 各言語
-        TS->>TS: Choice(name="🇯🇵 日本語 (ja)", value="ja")
-        TS->>TS: Choice(name="🇺🇸 English (en)", value="en")
-        TS->>TS: Choice(name="🇨🇳 中文（简体） (zh-CN)", value="zh-CN")
-        TS->>TS: Choice(name="🇹🇼 中文（繁體） (zh-TW)", value="zh-TW")
-        TS->>TS: Choice(name="🇰🇷 한국어 (ko)", value="ko")
-        Note over TS: その他の言語も同様
-    end
-    
-    TS-->>TC: 選択肢リスト
-    TC-->>D: 言語選択肢表示
-    D-->>U: ドロップダウンメニュー表示
-    
-    alt 選択肢から選択
-        U->>D: 言語選択（例：🇨🇳 中文（简体） (zh-CN)）
-        D->>TC: 選択された値（zh-CN）
-    else 直接入力
-        U->>D: 言語コード直接入力（例：ja）
-        D->>TC: 入力された値（ja）
-    end
-    
-    TC->>TS: translate_text(text, language_input, user_id)
-    TS->>TS: _normalize_language_code(language_input)
-    
-    alt 直接的な言語コード
-        TS->>TS: 言語コードをそのまま返す
-    else 選択肢形式
-        TS->>TS: 括弧内からコード抽出
-        TS->>TS: "🇯🇵 日本語 (ja)" → "ja"
-    end
-    
-    TS-->>TS: 正規化された言語コード
-    Note over TS: 通常の翻訳処理へ続く
-```
-
-### 5. 翻訳エラー処理
-
-```mermaid
-sequenceDiagram
-    participant U as User
-    participant D as Discord
-    participant TC as TranslateCog
-    participant TS as TranslateService
-    participant GT as Google Translate
-    
-    U->>D: /translate language:invalid text:長いテキスト...
-    D->>TC: interaction受信
-    TC->>D: defer()応答
-    
-    TC->>TS: translate_text()
-    
-    alt 文字数制限超過
-        TS->>TS: len(text) > 300
-        TS-->>TC: error: text_too_long
-        TC->>D: エラーEmbed送信
-        D-->>U: "テキストが長すぎます"
-    else 無効な言語コード
-        TS->>TS: 言語コード検証失敗
-        TS-->>TC: error: invalid_language
-        TC->>TC: 対応言語一覧作成
-        TC->>D: エラーEmbed + 言語一覧
-        D-->>U: "無効な言語コード + 対応言語"
-    else レート制限
-        TS->>TS: 使用制限チェック
-        TS-->>TC: error: rate_limit
-        TC->>D: エラーEmbed送信
-        D-->>U: "使用制限に達しました"
-    else API タイムアウト
-        TS->>GT: 翻訳API呼び出し
-        Note over GT: 8秒でタイムアウト
-        GT-->>TS: TimeoutError
-        TS-->>TC: error: timeout
-        TC->>D: エラーEmbed送信
-        D-->>U: "処理がタイムアウトしました"
+    participant G as GeneralHelp
+    alt /help
+        D->>G: コマンド一覧を要求
+        G-->>D: 機能別の案内を本人に表示
+    else /ping
+        D->>G: 応答を要求
+        G-->>D: bot.latency をミリ秒に丸めて本人に表示
     end
 ```
 
-## 🎮 スプラトゥーン機能
+## 翻訳
 
-### 5. チーム編成処理
+コマンド定義時に `get_language_choices()` から翻訳先の選択肢を作ります。
 
 ```mermaid
 sequenceDiagram
-    participant U as User
     participant D as Discord
-    participant SC as SplatoonCog
-    participant WF as WeaponFormation
-    participant JSON as JSON Files
-    
-    U->>D: /splatoon_team default
-    D->>SC: interaction受信
-    
-    SC->>JSON: load_weapon_data()
-    JSON-->>SC: ブキデータ
-    SC->>JSON: load_team_patterns()
-    JSON-->>SC: 編成パターン
-    
-    SC->>SC: パターン存在確認
-    
-    alt パターン存在
-        SC->>SC: selected_structure取得
-        
-        Note over SC: アルファチーム編成
-        loop 各ロールに対して
-            SC->>SC: 候補ブキ抽出
-            SC->>SC: ランダム選択
-            SC->>SC: 使用済みセットに追加
+    participant T as TranslateCog
+    participant S as TranslateService
+    participant G as GoogleTranslator
+    D->>T: /translate
+    T->>D: defer
+    T->>S: translate_text
+    S->>S: 言語コードを正規化し、文字数・言語・利用上限を検証
+    alt 検証失敗
+        S-->>T: エラー種別と理由
+    else キャッシュに存在
+        S->>S: 利用回数を記録
+        S-->>T: 保存済みの結果
+    else キャッシュに存在しない
+        S->>G: スレッドで翻訳（待機設定8秒）
+        alt 成功
+            G-->>S: 訳文
+            S->>S: 利用回数・キャッシュ・統計を更新
+            S-->>T: 翻訳結果
+        else タイムアウトまたは例外
+            S-->>T: エラー情報
         end
-        
-        Note over SC: ブラボチーム編成
-        loop 各ロールに対して
-            SC->>SC: 候補ブキ抽出（重複除外）
-            SC->>SC: ランダム選択
-            SC->>SC: 使用済みセットに追加
-        end
-        
-        SC->>SC: 結果フォーマット
-        SC->>D: 編成結果送信
-        D-->>U: チーム編成表示
-    else パターン不存在
-        SC->>D: エラーメッセージ送信
-        D-->>U: "パターンが存在しません"
+    end
+    alt エラー
+        T-->>D: エラーを表示
+    else show_details が有効
+        T-->>D: 詳細のEmbed
+        T-->>D: コピー用の訳文
+    else 通常表示
+        T-->>D: 訳文（当日40回以上で使用状況を追記）
     end
 ```
 
-### 6. ブキ情報検索
+## QRコード機能
+
+### QRコード生成処理
 
 ```mermaid
 sequenceDiagram
     participant U as User
     participant D as Discord
-    participant WL as WeaponLookup
-    participant JSON as JSON Files
-    
-    U->>D: /splatoon_weapon スプラシューター
-    D->>WL: interaction受信
-    
-    WL->>JSON: weapon_data参照
-    JSON-->>WL: ブキデータ
-    
-    WL->>WL: ブキ名で検索
-    
-    alt ブキ発見
-        WL->>WL: ロール情報抽出
-        WL->>WL: タイプ情報抽出
-        WL->>WL: 応答フォーマット
-        WL->>D: ブキ情報送信（ephemeral）
-        D-->>U: ブキ詳細表示
-    else ブキ未発見
-        WL->>D: 未発見メッセージ送信
-        D-->>U: "ブキが見つかりません"
-    end
-```
-
-## 📱 QRコード機能
-
-### 7. QRコード生成処理
-
-```mermaid
-sequenceDiagram
-    participant U as User
-    participant D as Discord
-    participant QC as QRCog
+    participant QC as QRCodeGenerator
     participant QR as QRCode Library
     participant IO as BytesIO
     
@@ -339,8 +119,8 @@ sequenceDiagram
     QC->>QC: Discord File作成
     QC->>QC: Embed作成
     
-    alt テキスト長い場合
-        QC->>QC: テキスト省略（...）
+    alt 100文字を超える場合
+        QC->>QC: 説明欄のみ省略
     end
     
     QC->>QC: 生成者情報追加
@@ -348,44 +128,42 @@ sequenceDiagram
     D-->>U: QRコード画像表示
 ```
 
-## ⏰ リマインダー機能
+## リマインダー機能
 
-### 8. リマインダー設定処理
+### 設定と管理
 
 ```mermaid
 sequenceDiagram
-    participant U as User
     participant D as Discord
-    participant RC as ReminderCog
-    participant RM as ReminderManager
-    participant JSON as JSON Files
-    
-    U->>D: /remind 30m 会議準備
-    D->>RC: interaction受信
-    
-    RC->>RC: parse_time("30m")
-    RC->>RC: 時間検証（≤30日）
-    
-    alt 有効な時間
-        RC->>RC: target_time計算
-        RC->>RC: スレッドユーザー取得（オプション）
-        
-        RC->>D: 設定完了メッセージ送信
-        
-        RC->>RM: add_reminder()
-        RM->>JSON: リマインダー保存
-        JSON-->>RM: 保存完了
-        RM-->>RC: reminder_id
-        
-        RC->>D: メッセージ更新（ID追加）
-        D-->>U: 設定完了 + ID表示
-    else 無効な時間
-        RC->>D: エラーメッセージ送信
-        D-->>U: "時間形式が無効です"
+    participant R as ReminderCog
+    participant M as ReminderManager
+    alt /remind または /remind_at
+        D->>R: 相対時間または日時を指定
+        R->>R: 時間形式と範囲を検証
+        opt スレッドメンション有効
+            R->>D: 直近50件の投稿者を取得
+        end
+        R->>D: 設定内容を表示
+        R->>M: 通知先と日時を保存
+        M-->>R: ID
+        R->>D: IDを追記
+    else /remind_list
+        R->>M: 保存済みデータを取得
+        R-->>D: 本人の一覧を最大10件表示
+    else /remind_delete
+        R->>M: 本人のID前方一致の先頭1件を削除
+        R-->>D: 削除結果を表示
+    else /remind_clear
+        R->>D: 本人に確認ボタンを表示
+        alt 本人が削除を確定
+            R->>M: 他のユーザーのデータだけを保存
+        else キャンセルまたは30秒経過
+            Note over R: データを保持
+        end
     end
 ```
 
-### 9. リマインダー実行（バックグラウンド）
+### リマインダー実行（バックグラウンド）
 
 ```mermaid
 sequenceDiagram
@@ -405,7 +183,7 @@ sequenceDiagram
     
     loop 各期限到達リマインダー
         BT->>RC: execute_reminder()
-        RC->>D: get_channel()
+        RC->>RC: Botのキャッシュでチャンネルを検索
         
         alt チャンネル存在
             RC->>RC: メンション文字列構築
@@ -414,18 +192,19 @@ sequenceDiagram
                 RC->>RC: 他ユーザーメンション追加
             end
             
-            RC->>D: リマインダーメッセージ送信
-            D-->>U: ⏰ リマインダー通知
-            
-            BT->>RM: remove_reminder()
-            RM->>JSON: リマインダー削除
+            RC->>D: メンション付きの通知を送信
+            D-->>U: [REMIND] 通知
         else チャンネル不存在
-            Note over RC: ログ出力のみ
+            Note over RC: ログを記録
         end
+        BT->>RM: remove_reminder()
+        RM->>JSON: リマインダー削除
     end
 ```
 
-### 10. スレッドメンション処理
+送信失敗を `execute_reminder` 内で処理した場合も、呼び出し元は該当データを削除します。自動再送はありません。
+
+### スレッドメンション処理
 
 ```mermaid
 sequenceDiagram
@@ -453,15 +232,20 @@ sequenceDiagram
     RC-->>RC: メンション対象ユーザーセット
 ```
 
-## 📅 カレンダー機能
+## 無効化中の機能（参考）
 
-### 11. 予定追加（Google連携）
+以下は各Cogを有効化した場合の概略です。Google連携には初回認証処理の改修が必要です。
+[Calendarの前提条件](GOOGLE_CALENDAR_SETUP.md)と[Sheetsの前提条件](GOOGLE_SHEETS_SETUP.md)を参照してください。
+
+## 無効化中のカレンダー機能
+
+### 予定追加（Google連携）
 
 ```mermaid
 sequenceDiagram
     participant U as User
     participant D as Discord
-    participant CC as CalendarCog
+    participant CC as CalendarManager
     participant GCS as GoogleCalendarService
     participant GCA as Google Calendar API
     participant JSON as JSON Files
@@ -492,13 +276,13 @@ sequenceDiagram
     end
 ```
 
-### 12. 予定追加（ローカルのみ）
+### 予定追加（ローカルのみ）
 
 ```mermaid
 sequenceDiagram
     participant U as User
     participant D as Discord
-    participant CC as CalendarCog
+    participant CC as CalendarManager
     participant JSON as JSON Files
     
     U->>D: /calendar_add 会議 2025-01-15
@@ -521,15 +305,15 @@ sequenceDiagram
     D-->>U: 予定追加完了
 ```
 
-## 📋 タスク管理機能
+## 無効化中のタスク管理機能
 
-### 13. タスク追加（Google連携）
+### タスク追加（Google連携）
 
 ```mermaid
 sequenceDiagram
     participant U as User
     participant D as Discord
-    participant TC as TaskCog
+    participant TC as TaskManager
     participant GSS as GoogleSheetsService
     participant GSA as Google Sheets API
     participant JSON as JSON Files
@@ -557,13 +341,13 @@ sequenceDiagram
     end
 ```
 
-### 14. タスク完了処理
+### タスク完了処理
 
 ```mermaid
 sequenceDiagram
     participant U as User
     participant D as Discord
-    participant TC as TaskCog
+    participant TC as TaskManager
     participant GSS as GoogleSheetsService
     participant GSA as Google Sheets API
     participant JSON as JSON Files
@@ -603,116 +387,3 @@ sequenceDiagram
         D-->>U: 処理結果
     end
 ```
-
-## 🔄 共通処理
-
-### 15. Google API認証
-
-```mermaid
-sequenceDiagram
-    participant S as Service
-    participant F as File System
-    participant G as Google API
-    participant T as Token Storage
-    
-    S->>S: authenticate()呼び出し
-    S->>F: credentials.json確認
-    
-    alt 認証情報存在
-        F-->>S: credentials.json
-        S->>T: 既存トークン確認
-        
-        alt 有効なトークン存在
-            T-->>S: access_token
-            S->>G: API呼び出しテスト
-            G-->>S: 成功応答
-            S-->>S: 認証成功
-        else トークン期限切れ
-            S->>G: トークンリフレッシュ
-            G-->>S: 新しいトークン
-            S->>T: トークン保存
-            S-->>S: 認証成功
-        else トークン不存在
-            S->>G: 初回認証フロー
-            G-->>S: 認証URL
-            Note over S: ユーザー認証必要
-            G-->>S: 認証コード
-            S->>G: トークン取得
-            G-->>S: access_token
-            S->>T: トークン保存
-            S-->>S: 認証成功
-        end
-    else 認証情報不存在
-        S-->>S: 認証失敗
-    end
-```
-
-### 16. データ同期処理
-
-```mermaid
-sequenceDiagram
-    participant L as Local Storage
-    participant S as Service
-    participant G as Google API
-    participant C as Cache
-    
-    Note over S: データ取得要求
-    S->>S: Google連携確認
-    
-    alt Google連携有効
-        S->>G: データ取得API
-        
-        alt API成功
-            G-->>S: Googleデータ
-            S->>C: キャッシュ更新
-            S->>L: ローカル同期（オプション）
-            S-->>S: Googleデータ返却
-        else API失敗
-            S->>L: ローカルデータ取得
-            L-->>S: ローカルデータ
-            S-->>S: ローカルデータ返却
-        end
-    else Google連携無効
-        S->>L: ローカルデータ取得
-        L-->>S: ローカルデータ
-        S-->>S: ローカルデータ返却
-    end
-    
-    Note over S: データ保存要求
-    S->>S: Google連携確認
-    
-    alt Google連携有効
-        S->>G: データ保存API
-        S->>L: ローカル保存（バックアップ）
-        
-        alt API成功
-            G-->>S: 保存成功
-            S->>C: キャッシュ更新
-            S-->>S: 保存完了
-        else API失敗
-            Note over S: ローカルのみ保存継続
-            S-->>S: ローカル保存完了
-        end
-    else Google連携無効
-        S->>L: ローカル保存
-        L-->>S: 保存完了
-        S-->>S: 保存完了
-    end
-```
-
-## 📊 パフォーマンス考慮事項
-
-### 応答時間の最適化
-- **キャッシュ活用**: 翻訳結果の再利用
-- **非同期処理**: API呼び出しの並列実行
-- **defer応答**: 長時間処理の応答性確保
-
-### エラー回復
-- **フォールバック**: Google API失敗時のローカル処理
-- **リトライ**: 一時的な障害への対応
-- **タイムアウト**: 無限待機の防止
-
-### リソース管理
-- **メモリ制限**: キャッシュサイズの制御
-- **ファイルI/O**: JSON読み書きの最適化
-- **API制限**: レート制限の遵守
